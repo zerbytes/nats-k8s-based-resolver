@@ -182,7 +182,8 @@ ENVTEST_VERSION ?= $(shell go list -m -f "{{ .Version }}" sigs.k8s.io/controller
 #ENVTEST_K8S_VERSION is the version of Kubernetes to use for setting up ENVTEST binaries (i.e. 1.31)
 #ENVTEST_K8S_VERSION ?= $(shell go list -m -f "{{ .Version }}" k8s.io/api | awk -F'[v.]' '{printf "1.%d", $$3}')
 ENVTEST_K8S_VERSION ?= 1.37
-GOLANGCI_LINT_VERSION ?= v2.2.1
+# Keep the local linter in sync with the version used by CI.
+GOLANGCI_LINT_VERSION ?= $(shell awk '/uses: golangci\/golangci-lint-action@/ { found = 1; next } found && /^[[:space:]]*version:/ { print $$2; exit } found && /^[[:space:]]*- name:/ { exit }' .github/workflows/lint.yml)
 
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
@@ -208,9 +209,9 @@ $(ENVTEST): $(LOCALBIN)
 	$(call go-install-tool,$(ENVTEST),sigs.k8s.io/controller-runtime/tools/setup-envtest,$(ENVTEST_VERSION))
 
 .PHONY: golangci-lint
-golangci-lint: $(GOLANGCI_LINT) ## Download golangci-lint locally if necessary.
-$(GOLANGCI_LINT): $(LOCALBIN)
-	$(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
+golangci-lint: | $(LOCALBIN) ## Download golangci-lint locally if necessary.
+	@test -n "$(GOLANGCI_LINT_VERSION)" || { echo "Unable to determine golangci-lint version from .github/workflows/lint.yml"; exit 1; }
+	$(call go-install-tool,$(GOLANGCI_LINT),github.com/golangci/golangci-lint/v2/cmd/golangci-lint,$(GOLANGCI_LINT_VERSION))
 
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary
